@@ -43,6 +43,11 @@ GENERATION_PROVIDER = os.getenv("GENERATION_PROVIDER", "fake").strip().lower()
 OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-4o-mini")
 # Output cap (decisions.md #13). Hitting it shows up as finish_reason == "length".
 MAX_ANSWER_TOKENS = _int("MAX_ANSWER_TOKENS", 400)
+# Relevance gate (decisions.md #10). Deliberately LOW: measured out-of-scope
+# questions scored 0.34-0.37 while weak in-scope ones scored ~0.39, so no
+# threshold separates near misses. The gate only stops questions far from all
+# notes; near misses are the prompt's job.
+RELEVANCE_THRESHOLD = float(os.getenv("RELEVANCE_THRESHOLD", "0.25").split("#", 1)[0])
 
 # cl100k_base is the tokenizer used by text-embedding-3-* and gpt-4o-class models.
 TOKENIZER_ENCODING = os.getenv("TOKENIZER_ENCODING", "cl100k_base")
