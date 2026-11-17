@@ -37,5 +37,12 @@ EMBEDDING_DIM = _int("EMBEDDING_DIM", 1536)
 OPENAI_EMBEDDING_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
+# Generation. "fake" by default, like embeddings: spending money needs an
+# explicit opt-in.
+GENERATION_PROVIDER = os.getenv("GENERATION_PROVIDER", "fake").strip().lower()
+OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-4o-mini")
+# Output cap (decisions.md #13). Hitting it shows up as finish_reason == "length".
+MAX_ANSWER_TOKENS = _int("MAX_ANSWER_TOKENS", 400)
+
 # cl100k_base is the tokenizer used by text-embedding-3-* and gpt-4o-class models.
 TOKENIZER_ENCODING = os.getenv("TOKENIZER_ENCODING", "cl100k_base")
