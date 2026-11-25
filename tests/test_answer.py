@@ -96,6 +96,19 @@ def test_truncation_is_visible(conn, corpus):
     assert ask(conn, generator=gen, threshold=ALWAYS_PASS).truncated
 
 
+def test_guardrail_changes_what_user_sees_but_keeps_raw(conn, corpus):
+    raw = f"{REFUSAL} However, BGP uses path attributes."
+    result = ask(conn, generator=FakeGenerator(reply=raw), threshold=ALWAYS_PASS)
+    assert result.text == REFUSAL            # the user sees only the refusal
+    assert result.raw_text == raw            # the eval sees what the model said
+    assert result.flags.refusal_with_extra
+
+
+def test_gate_refusal_has_no_raw_text(conn, corpus):
+    result = ask(conn, generator=FakeGenerator(), threshold=ALWAYS_REFUSE)
+    assert result.raw_text is None and result.flags.ok
+
+
 class FailingGenerator:
     model = "failing"
 

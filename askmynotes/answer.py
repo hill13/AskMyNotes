@@ -18,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import config, db
+from .checks import Flags, check
 from .embed import Embedder
 from .generate import Generator, get_generator
 from .prompt import REFUSAL, build_messages
@@ -27,7 +28,9 @@ from .query import retrieve
 @dataclass(frozen=True)
 class Answer:
     question: str
-    text: str
+    text: str                      # what the USER sees, after the post-checks
+    raw_text: str | None           # exactly what the model said; None if the gate refused
+    flags: Flags                   # what the post-checks found (empty for a gate refusal)
     refused_by: str | None        # "gate", "model", or None (it answered)
     hits: tuple[db.Hit, ...]       # what retrieval returned: kept for debugging/evals
     top_similarity: float | None   # None when retrieval found nothing
@@ -59,7 +62,8 @@ def answer(
     top = hits[0].similarity if hits else None
 
     if top is None or top < threshold:
-        return Answer(question=question, text=REFUSAL, refused_by="gate",
+        return Answer(question=question, text=REFUSAL, raw_text=None, flags=Flags(),
+                      refused_by="gate",
                       hits=tuple(hits), top_similarity=top, finish_reason=None,
                       input_tokens=0, output_tokens=0, model=None)
 
@@ -71,8 +75,9 @@ def answer(
     # more text is NOT a clean refusal -- it may be outside knowledge slipping
     # in after it. That case is flagged by the post-checks, not counted here.
     refused = generation.text.strip() == REFUSAL
+    display, flags = check(generation.text, generation.finish_reason, hits)
 
-    return Answer(question=question, text=generation.text,
+    return Answer(question=question, text=display, raw_text=generation.text, flags=flags,
                   refused_by="model" if refused else None,
                   hits=tuple(hits), top_similarity=top,
                   finish_reason=generation.finish_reason,
