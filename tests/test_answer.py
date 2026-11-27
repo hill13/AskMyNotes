@@ -121,6 +121,53 @@ def test_generation_errors_propagate_not_disguised_as_refusal(conn, corpus):
         ask(conn, generator=FailingGenerator(), threshold=ALWAYS_PASS)
 
 
+# --- CLI (fake providers only; the test DB holds fake-1536 vectors) ------------
+
+import askmynotes.answer as answer_module  # noqa: E402
+
+
+def run_cli(conn, *args):
+    return answer_module.main([*args, "--provider", "fake", "--embed-provider", "fake"],
+                              conn=conn)
+
+
+def test_cli_prints_answer_and_tokens(conn, corpus, capsys):
+    assert run_cli(conn, "What is routing?", "--threshold", "-1") == 0
+    out = capsys.readouterr().out
+    assert "fake generator" in out and "Tokens:" in out
+
+
+def test_cli_reports_gate_refusal(conn, corpus, capsys):
+    assert run_cli(conn, "What is routing?", "--threshold", "0.99") == 0
+    out = capsys.readouterr().out
+    assert REFUSAL in out and "relevance gate" in out and "Tokens:" not in out
+
+
+def test_cli_refuses_mismatched_embedder_before_any_call(conn, corpus, capsys, monkeypatch):
+    called = []
+    monkeypatch.setattr(answer_module, "answer", lambda *a, **k: called.append(1))
+    code = answer_module.main(["What is routing?", "--provider", "fake",
+                               "--embed-provider", "openai"], conn=conn)
+    assert code == 1 and called == []
+    assert "Stored vectors were made by" in capsys.readouterr().err
+
+
+def test_cli_shows_raw_text_when_guardrail_changed_it(conn, corpus, capsys, monkeypatch):
+    raw = f"{REFUSAL} However, BGP uses path attributes."
+    monkeypatch.setattr(answer_module, "get_generator", lambda p: FakeGenerator(reply=raw))
+    run_cli(conn, "How does BGP work?", "--threshold", "-1")
+    out = capsys.readouterr().out
+    assert "Raw model output" in out and "BGP uses path attributes" in out
+
+
+def test_cli_generation_error_is_an_error_not_a_refusal(conn, corpus, capsys, monkeypatch):
+    monkeypatch.setattr(answer_module, "get_generator", lambda p: FailingGenerator())
+    assert run_cli(conn, "What is routing?", "--threshold", "-1") == 2
+    captured = capsys.readouterr()
+    assert "OpenAI is down" in captured.err
+    assert REFUSAL not in captured.out
+
+
 def test_empty_question_rejected(conn):
     with pytest.raises(ValueError):
         ask(conn, "   ", generator=FakeGenerator())
