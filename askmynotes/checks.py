@@ -8,7 +8,8 @@ is flagged, and what the user sees is changed visibly, never silently:
   bad citation         -> the citation stays, marked "not in the retrieved notes"
   refusal + extra text -> the refusal sentence only (the extra text is, by the
                           model's own words, not from the notes)
-  no citations at all  -> flagged only (strict grounding wants one per claim)
+  no citations at all  -> the answer, plus a visible "may not come from your
+                          notes" note (strict grounding wants one per claim)
 
 The model's raw text is never modified here; callers keep it next to the
 displayed text, because evals must score what the MODEL did, not what this
@@ -30,6 +31,7 @@ from .prompt import REFUSAL
 _CITATION = re.compile(r"\[([^\[\]]+?)\s+p(\d+)(?:\s*[-–]\s*(\d+))?\]")
 
 TRUNCATED_NOTE = "(Answer cut off at the length limit.)"
+UNCITED_NOTE = "(No citations to your notes; this answer may not come from them.)"
 NOT_RETRIEVED = "not in the retrieved notes"
 
 
@@ -110,6 +112,10 @@ def check(raw_text: str, finish_reason: str | None, hits: list[Hit]) -> tuple[st
     # Marked via re.sub on the same pattern (not str.replace), so a bad citation
     # can't accidentally match inside a different, valid one.
     display = _CITATION.sub(mark, raw_text)
+    if not citations:
+        # Nothing ties this answer to the notes (q12 in the first real run:
+        # training-knowledge definitions, zero citations). Say so visibly.
+        display = f"{display.rstrip()}\n\n{UNCITED_NOTE}"
     if truncated:
         display = f"{display.rstrip()}\n\n{TRUNCATED_NOTE}"
 

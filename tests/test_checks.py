@@ -1,8 +1,8 @@
 """Post-generation checks. Pure: no database, no API."""
 from __future__ import annotations
 
-from askmynotes.checks import (NOT_RETRIEVED, TRUNCATED_NOTE, check, is_supported,
-                               parse_citations)
+from askmynotes.checks import (NOT_RETRIEVED, TRUNCATED_NOTE, UNCITED_NOTE, check,
+                               is_supported, parse_citations)
 from askmynotes.db import Hit
 from askmynotes.prompt import REFUSAL
 
@@ -92,6 +92,13 @@ def test_refusal_plus_extra_shows_only_the_refusal():
     assert "BGP" in raw                                  # the raw text is untouched
 
 
-def test_answer_without_citations_is_flagged():
-    _, flags = check("The Internet stack has five layers.", "stop", HITS)
+def test_answer_without_citations_is_flagged_and_marked():
+    raw = "The Internet stack has five layers."
+    display, flags = check(raw, "stop", HITS)
     assert flags.uncited
+    assert display.startswith(raw) and display.endswith(UNCITED_NOTE)
+
+
+def test_cited_answer_gets_no_uncited_note():
+    display, _ = check(f"Five layers. [{DECK} p25]", "stop", HITS)
+    assert UNCITED_NOTE not in display
